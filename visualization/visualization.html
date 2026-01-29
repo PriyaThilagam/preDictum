@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>PreDictum Visualization</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    canvas { border: 1px solid #ddd; width: 100%; height: 600px; }
+    .hint { color: #555; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h2>PreDictum Twin Viewer (Simple)</h2>
+  <div class="hint">
+    This is a basic viewer. It loads <code>../generated/twin_graph.json</code> and draws nodes in a circle.
+    (Later we’ll replace this with a 3D force graph.)
+  </div>
+  <canvas id="c"></canvas>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = 600;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    fetch("../generated/twin_graph.json")
+      .then(r => r.json())
+      .then(data => draw(data))
+      .catch(err => {
+        ctx.fillText("Run python main.py first to generate twin_graph.json", 20, 40);
+      });
+
+    function draw(data) {
+      const nodes = data.nodes || [];
+      const edges = data.edges || [];
+
+      const W = canvas.width, H = canvas.height;
+      const cx = W/2, cy = H/2;
+      const R = Math.min(W, H) * 0.35;
+
+      // place nodes in circle
+      const pos = {};
+      nodes.forEach((n, i) => {
+        const a = (i / nodes.length) * Math.PI * 2;
+        pos[n.id] = { x: cx + R*Math.cos(a), y: cy + R*Math.sin(a), kind: n.kind, complexity: n.complexity };
+      });
+
+      ctx.clearRect(0,0,W,H);
+
+      // edges
+      ctx.globalAlpha = 0.25;
+      edges.forEach(e => {
+        const a = pos[e.source], b = pos[e.target];
+        if (!a || !b) return;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+
+      // nodes
+      nodes.forEach(n => {
+        const p = pos[n.id];
+        if (!p) return;
+
+        const r = 5 + Math.min(20, p.complexity);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+        ctx.fill();
+
+        // labels (short)
+        const label = n.id.split("::")[1] || n.id;
+        ctx.fillText(label.slice(0, 20), p.x + r + 4, p.y + 4);
+      });
+
+      ctx.fillText(`Nodes: ${nodes.length} | Edges: ${edges.length}`, 20, 20);
+    }
+  </script>
+</body>
+</html>
